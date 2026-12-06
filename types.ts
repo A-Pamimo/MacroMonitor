@@ -18,6 +18,24 @@ export interface FredSeriesResponse {
   observations: FredObservation[];
 }
 
+// Shape of public/data/{us,ca}.json, produced by scripts/fetch-fred-data.mjs.
+export interface StaticObservation {
+  date: string;
+  value: number;
+}
+
+export interface StaticSeries {
+  id: string;
+  seriesId: string;
+  observations: StaticObservation[];
+}
+
+export interface StaticSeriesFile {
+  region: 'US' | 'CA';
+  fetchedAt: string; // ISO timestamp of when the snapshot was pulled from FRED
+  series: StaticSeries[];
+}
+
 export interface EconomicIndicator {
   id: string;
   title: string;

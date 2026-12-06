@@ -1,8 +1,14 @@
 import { GoogleGenAI } from "@google/genai";
 
-// Initialize Gemini
-// NOTE: process.env.API_KEY is injected by the environment.
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// NOTE: process.env.API_KEY is injected at build time (see vite.config.ts).
+// The client is created lazily so a missing key only disables the AI Analyst
+// panel instead of throwing at module load and blanking the whole dashboard.
+let ai: GoogleGenAI | null = null;
+const getClient = (): GoogleGenAI | null => {
+  if (!process.env.API_KEY) return null;
+  if (!ai) ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  return ai;
+};
 
 export interface EconomicSummary {
   yieldCurve: number;
@@ -16,6 +22,11 @@ export const analyzeEconomy = async (data: EconomicSummary, region: string): Pro
   const regionName = region === 'CA' ? 'Canadian' : 'United States';
   const centralBank = region === 'CA' ? 'Bank of Canada (BoC)' : 'Federal Reserve';
   const yieldLabel = region === 'CA' ? '10-Year Bond Yield' : 'Yield Curve Spread (10Y-2Y)';
+
+  const client = getClient();
+  if (!client) {
+    return "AI Analysis is not configured for this deployment (no Gemini API key).";
+  }
 
   try {
     const prompt = `
@@ -32,7 +43,7 @@ export const analyzeEconomy = async (data: EconomicSummary, region: string): Pro
       Do not use bullet points. Write in a professional, financial news tone (like Bloomberg or WSJ).
     `;
 
-    const response = await ai.models.generateContent({
+    const response = await client.models.generateContent({
       model: 'gemini-2.5-flash',
       contents: prompt,
       config: {

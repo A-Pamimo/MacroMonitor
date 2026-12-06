@@ -108,17 +108,11 @@ const App: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const results = await fetchAllIndicators(region);
+        const snapshot = await fetchAllIndicators(region);
         const processedData: Record<string, EconomicIndicator> = {};
 
-        results.forEach(({ id, observations }) => {
-          const cleanData = observations
-            .map(obs => ({
-              date: obs.date,
-              value: parseFloat(obs.value)
-            }))
-            .filter(d => !isNaN(d.value));
-
+        snapshot.series.forEach(({ id, seriesId, observations }) => {
+          const cleanData = observations.filter(d => Number.isFinite(d.value));
           if (cleanData.length === 0) return;
           const latest = cleanData[cleanData.length - 1];
           const previous = cleanData[cleanData.length - 2];
@@ -133,11 +127,16 @@ const App: React.FC = () => {
             description: currentMetadata[id]?.description || '',
             frequency: currentMetadata[id]?.frequency || '',
             color: currentMetadata[id]?.color || '#0B1F3B',
-            seriesId: ''
+            seriesId
           };
         });
+        if (Object.keys(processedData).length === 0) {
+          throw new Error(`Snapshot for ${region} has no usable series`);
+        }
         setData(processedData);
-        setLastUpdated(new Date());
+        // Show when the data was pulled from FRED, not when the page loaded.
+        const fetchedAt = new Date(snapshot.fetchedAt);
+        setLastUpdated(isNaN(fetchedAt.getTime()) ? new Date() : fetchedAt);
       } catch (e) {
         console.error("Failed to load dashboard data", e);
         setError("We couldn't reach the economic data source. It may be temporarily unavailable, or this region isn't supported right now.");

@@ -3,6 +3,10 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    # Refresh the FRED snapshot daily. Most series update in the US morning;
+    # 14:20 UTC catches them without landing on a busy top-of-hour slot.
+    - cron: '20 14 * * *'
   workflow_dispatch:
 
 permissions:
@@ -24,6 +28,11 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # Pull the economic series into public/data/ so the site is fully static.
+      # FRED_API_KEY is optional; the script falls back to the project's key.
+      - run: npm run fetch-data
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
       - run: npm run build
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
